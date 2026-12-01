@@ -63,6 +63,25 @@ a{color:var(--teal-d)}
 .status.err{color:var(--red)}
 @keyframes pulse{50%{opacity:.3}}
 input[type=file]{display:none}
+/* financeiro */
+.kpi.click{cursor:pointer;transition:transform .12s,box-shadow .12s}
+.kpi.click:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(20,40,45,.1)}
+.stat-pill{display:inline-block;font-size:10.5px;font-weight:700;border-radius:20px;padding:2px 9px}
+.stat-ok{background:#e7f5ec;color:#1f7d3f}.stat-pend{background:#eef4f4;color:var(--ink-soft)}.stat-nopreco{background:#fdeef0;color:var(--red)}
+.kpis.fin-kpis .kpi .k-val{font-size:clamp(17px,1.5vw,22px);white-space:nowrap}
+.fin-kpis .kpi>div:last-child{min-width:0}
+.fin-scroll{max-height:70vh;overflow:auto}
+table.data.fin th{position:sticky;top:0;background:#f2faf9;z-index:2;white-space:nowrap}
+table.data.fin td{white-space:nowrap}
+table.data tfoot td{padding:11px 10px;border-top:2px solid var(--line);font-weight:700;background:#f7fafa}
+table.data tfoot td.num{font-family:'Bricolage Grotesque';font-size:15px;color:var(--teal-d)}
+.fin-lock{max-width:460px;margin:30px auto}
+.fin-lock h3{display:flex;align-items:center;gap:8px}
+.fin-lock h3 svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.9}
+.fin-lock-row{display:flex;gap:10px;margin-top:12px}
+.fin-lock-row input{flex:1;min-width:0;border:1px solid var(--line);border-radius:9px;padding:10px 12px;font-size:14px;font-family:inherit}
+.fin-msg{font-size:12.5px;min-height:18px;margin-top:8px;color:var(--ink-soft)}.fin-msg.err{color:var(--red)}
+
 .link-input{border:1px solid var(--line);background:#fff;border-radius:9px;padding:9px 12px;font-size:13px;font-family:inherit;color:var(--ink);width:260px;max-width:40vw}
 .link-input:focus{outline:none;border-color:var(--teal-l)}
 .link-hint{font-size:11.5px;color:var(--ink-soft);padding:0 26px 8px}
@@ -272,6 +291,7 @@ const SERVICES = [
   {key:'circ',   label:'Circular Interno', sheet:'CIRCULAR INTERNO'},
   {key:'extra',  label:'Serviços Extras',  sheet:'SERVIÇOS EXTRAS'},
   {key:'transf', label:'Transfer',         sheet:'SERVIÇO DE TRANSFER'},
+  {key:'fin',    label:'Financeiro',       sheet:null},
 ];
 const SVC_LABEL = {fixo:'Fixo',circ:'Circular',extra:'Extra',transf:'Transfer'};
 const TEAL='#00A19B', TEALL='#10CFC9', RED='#EA0029', INKSOFT='#3c5a59';
@@ -403,6 +423,7 @@ function buildRecords(headers, rows){
     motivo: H.findIndex(h=> norm(h).includes('motivo')),
     pax: H.findIndex(h=> norm(h).includes('transportadas')),
     pessoasCad: H.findIndex(h=> norm(h).includes('cadastradas')),
+    tempo: H.findIndex(h=>{ const n=norm(h).trim(); return n==='tempo' || n.includes('tempo de servico') || n.includes('tempo de atendimento'); }),
     empresa: H.findIndex(h=> norm(h)==='empresa'),
   };
   const horas = H.map((h,i)=> norm(h).startsWith('horario')? i : -1).filter(i=>i>=0);
@@ -434,6 +455,7 @@ function buildRecords(headers, rows){
       motivo: idx.motivo>=0 && r[idx.motivo]!=null && r[idx.motivo].toString().trim()!=='' ? r[idx.motivo].toString().trim() : null,
       pax: idx.pax>=0? num(r[idx.pax]) : null,
       pessoasCad: idx.pessoasCad>=0? num(r[idx.pessoasCad]) : null,
+      tempoRaw: idx.tempo>=0 && r[idx.tempo]!=null && r[idx.tempo].toString().trim()!=='' ? r[idx.tempo].toString().trim() : null,
       empresa: idx.empresa>=0 && r[idx.empresa]!=null && r[idx.empresa].toString().trim()!=='' ? r[idx.empresa].toString().trim() : null,
     });
     const last=out[out.length-1];
@@ -544,6 +566,7 @@ function initFiltersAndRender(){
   renderTab(STATE.activeTab);
 }
 const NAV_ICON = {
+  fin:'<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
   geral:'<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
   grid:'<svg viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>',
   fixo:'<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="12" rx="2"/><path d="M4 11h16"/><circle cx="7.5" cy="19" r="1.4"/><circle cx="16.5" cy="19" r="1.4"/></svg>',
@@ -578,6 +601,7 @@ function renderTab(key){
   const c=document.getElementById('pageContent');
   if(key==='geral'){ c.innerHTML=renderGeralHTML(); afterGeral(); return; }
   if(key==='grid'){ c.innerHTML=renderGridHTML(); afterGrid(); return; }
+  if(key==='fin'){ c.innerHTML=renderFinHTML(); afterFin(); return; }
   c.innerHTML=renderServiceHTML(key); afterService(key);
 }
 
@@ -1221,6 +1245,299 @@ document.addEventListener('drop',e=>{
 const sb=document.getElementById('sidebar'), scr=document.getElementById('scrim');
 document.getElementById('sideToggle').onclick=()=>{ sb.classList.toggle('open'); scr.classList.toggle('show'); };
 scr.onclick=()=>{ sb.classList.remove('open'); scr.classList.remove('show'); };
+
+/* ============================ FINANCEIRO (acesso por senha) ============================ */
+// O painel lê a tabela de preços criptografada do arquivo "bloco-financeiro.txt" (mesma pasta do painel),
+// gerado pelo "gerador-bloco-financeiro.html". Sem a senha, é só um texto ilegível — os preços não aparecem aqui.
+// Alternativa: colar o bloco entre as aspas abaixo (usado apenas se o arquivo .txt não existir).
+const FIN_CIPHER = '';
+let FIN_CIPHER_LOADED = '';
+async function finLoadCipher(){
+  if(FIN_CIPHER_LOADED) return FIN_CIPHER_LOADED;
+  let c = '';
+  try{
+    const r = await fetch('bloco-financeiro.txt?v='+Date.now(), {cache:'no-store'});
+    if(r.ok){ const t=(await r.text()).trim(); if(/^v1:\d+:/.test(t)) c=t; }
+  }catch(e){}
+  FIN_CIPHER_LOADED = c || FIN_CIPHER;
+  return FIN_CIPHER_LOADED;
+}
+
+const FIN = { prices:null, geradoEm:null, index:null, items:[], f:null };
+
+/*FIN-LOGIC-START*/
+const finB64d = s => Uint8Array.from(atob(s), c=>c.charCodeAt(0));
+async function finKey(pass, salt, iter){
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2', salt, iterations:iter, hash:'SHA-256'}, base, {name:'AES-GCM', length:256}, false, ['decrypt']);
+}
+async function finDecrypt(payload, pass){
+  const [v, iter, s, i, c] = payload.trim().split(':');
+  if(v!=='v1') throw new Error('formato');
+  const key = await finKey(pass, finB64d(s), +iter);
+  const pt = await crypto.subtle.decrypt({name:'AES-GCM', iv:finB64d(i)}, key, finB64d(c));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+
+const finNorm = s => norm(s).replace(/\s+/g,' ').trim();
+const FIN_BANDS = [{l:'0—5',max:5},{l:'5.01-10',max:10},{l:'10.01-15',max:15},{l:'15.01-25',max:25},{l:'25.01-35',max:35},{l:'35.01-65',max:65},{l:'65.01-100',max:100}];
+function finBandFromKm(km){
+  if(km==null||isNaN(km)) return null;
+  for(const b of FIN_BANDS) if(km<=b.max+0.001) return b.l;
+  return null; // acima de 100 km: não existe faixa na tabela
+}
+function finBandFromText(t){
+  if(t==null||isErr(t)) return null;
+  const p = t.toString().trim().split(/[-–—]/).map(x=>x.trim()).filter(Boolean);
+  if(p.length<2) return null;
+  const hi = parseFloat(p[1].replace(',','.'));
+  return isNaN(hi) ? null : finBandFromKm(hi);
+}
+function finTempo(t){
+  if(t==null) return null;
+  const s = norm(t);
+  if(!s.trim()) return null;
+  if(/6\s*a\s*10|6-10|6h a 10h|entre 6/.test(s)) return '6-10H';
+  if(/<\s*6|menos de 6|ate 6/.test(s)) return '<6H';
+  return null;
+}
+const finRegime = c => finNorm(c).startsWith('camacari') ? 'INTRA' : 'INTER';   // Camaçari (inclui "Camaçari Orla") = INTRA
+const FIN_MOTIVO = {fixo:'Serviço Fixo', circ:'Circular Interno', extra:'Horas Extras', transf:'Transfer'};
+const finKeyOf = (tipo,regime,faixa,motivo,tempo)=>[finNorm(tipo),regime,faixa,finNorm(motivo),tempo||''].join('|');
+function finBuildIndex(linhas){
+  const m = new Map();
+  linhas.forEach(p=> m.set(finKeyOf(p.tipo,p.regime,finBandFromText(p.faixa)||p.faixa,p.motivo,finTempo(p.tempo)), p.preco));
+  return m;
+}
+function finLookup(index,tipo,regime,faixa,motivo,tempo){
+  const k = finKeyOf(tipo,regime,faixa,motivo,tempo);
+  return index.has(k) ? index.get(k) : null;
+}
+
+// Fixo / Extras / Transfer: um preço por linha da planilha × nº de viagens
+function finPriceRow(index, key, r){
+  const regime = finRegime(r.cidade);
+  let faixa = null;
+  if(r.faixa && !isErr(r.faixa)) faixa = finBandFromText(r.faixa);
+  if(faixa==null && r.km!=null) faixa = finBandFromKm(r.km);
+  const tempo = key==='fixo' ? null : finTempo(r.tempoRaw);   // sem tempo preenchido = regime simples
+  const it = {aba:key, date:r.date, day:r.day, roteiro:r.roteiro||'—', tipoVeic:r.eqUti, regime, faixa, tempo,
+    viagens:(r.viag||1), precoUnit:null, valor:null, status:'pendente', note:null};
+  if(!r.eqUti){ it.note='Sem tipo de veículo utilizado'; return it; }
+  if(!r.cidade || r.cidade==='—'){ it.note='Sem cidade (não dá para definir INTRA/INTER)'; return it; }
+  if(faixa==null){ it.note = r.km==null ? 'Sem KM lançado' : 'KM fora das faixas de preço (acima de 100 km)'; return it; }
+  const p = finLookup(index, r.eqUti, regime, faixa, FIN_MOTIVO[key], tempo);
+  if(p==null){ it.status='sem_preco'; it.note='Combinação não encontrada na tabela de preços'; return it; }
+  it.precoUnit = p; it.valor = p * it.viagens; it.status = 'ok';
+  return it;
+}
+
+// Circular Interno: uma cobrança por linha (cor) por dia — KM somado no dia, tempo vem da coluna "Tempo" da planilha
+function finCircularItems(index, recs){
+  const g = {};
+  recs.forEach(r=>{
+    const line = lineGroup(r.roteiro), k = r.day+'|'+line;
+    const o = g[k] || (g[k] = {date:r.date, day:r.day, line, km:0, kmN:0, tipos:new Set(), tempos:[]});
+    if(r.km!=null){ o.km += r.km; o.kmN++; }
+    if(r.eqUti) o.tipos.add(r.eqUti);
+    if(r.tempoRaw!=null && r.tempoRaw!=='') o.tempos.push(r.tempoRaw);
+  });
+  return Object.values(g).map(o=>{
+    const tipo = [...o.tipos][0] || null;
+    let tempo = null; for(const t of o.tempos){ tempo = finTempo(t); if(tempo) break; }
+    const faixa = o.kmN ? finBandFromKm(o.km) : null;
+    const it = {aba:'circ', date:o.date, day:o.day, roteiro:'Linha '+o.line, tipoVeic:tipo, regime:'INTRA', faixa, tempo,
+      viagens:1, precoUnit:null, valor:null, status:'pendente', note:null};
+    if(!tempo){ it.note='Tempo de atendimento não informado na planilha (linha/dia)'; return it; }
+    if(!tipo){ it.note='Sem tipo de veículo utilizado'; return it; }
+    if(!o.kmN){ it.note='Sem KM lançado'; return it; }
+    if(faixa==null){ it.note='KM fora das faixas de preço (acima de 100 km)'; return it; }
+    const p = finLookup(index, tipo, 'INTRA', faixa, FIN_MOTIVO.circ, tempo);
+    if(p==null){ it.status='sem_preco'; it.note='Combinação não encontrada na tabela de preços'; return it; }
+    it.precoUnit = p; it.valor = p; it.status = 'ok';
+    return it;
+  });
+}
+function finBuildItems(index, records){
+  const items = [];
+  ['fixo','extra','transf'].forEach(k=> (records[k]||[]).forEach(r=> items.push(finPriceRow(index,k,r))));
+  return items.concat(finCircularItems(index, records.circ||[]));
+}
+function finKpis(items){
+  const by={fixo:0,circ:0,extra:0,transf:0}; let total=0,pend=0,semPreco=0;
+  items.forEach(i=>{ if(i.status==='ok'){ by[i.aba]+=i.valor; total+=i.valor; } else if(i.status==='sem_preco') semPreco++; else pend++; });
+  return {by,total,pend,semPreco};
+}
+/*FIN-LOGIC-END*/
+
+/* ---------- tela ---------- */
+const finBRL = n => (n==null||isNaN(n)) ? '—' : n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const finEsc = s => (s==null?'':String(s)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const FIN_ICON_MONEY = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 15c0 1 1 2 3 2s3-1 3-2-1-1.5-3-2-3-1-3-2 1-2 3-2 3 1 3 2"/><path d="M12 6v1m0 10v1"/></svg>';
+const FIN_ICON_LOCK  = '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+
+function finResetFilters(preset){
+  FIN.f = FIN.f || {};
+  Object.assign(FIN.f, {day:new Set(), aba:'__all', roteiro:'__all', tipo:'__all', status:'__all', q:'', limit:200, sort:{key:'day',dir:1}});
+  if(preset){
+    if(['fixo','circ','extra','transf'].includes(preset)) FIN.f.aba = preset;
+    if(preset==='__pend') FIN.f.status='pendente';
+    if(preset==='__semPreco') FIN.f.status='sem_preco';
+  }
+}
+
+function renderFinHTML(){
+  const head = `<div class="page-head">
+    <div><div class="eyebrow">Operação BYD · ${refMonth()}</div><h2>Financeiro</h2></div>
+    ${FIN.prices ? `<div class="filters"><button class="clearday" id="finLockBtn" style="display:inline-block">Bloquear 🔒</button></div>` : ''}
+  </div>`;
+  if(!FIN.prices){
+    return head+`<div class="card fin-lock">
+      <h3>${FIN_ICON_LOCK} Acesso restrito</h3>
+      <p class="sub">Digite a senha para ver os valores a cobrar.</p>
+      <div class="fin-lock-row"><input type="password" id="finPass" placeholder="Senha" autocomplete="current-password"><button class="btn btn-go" id="finGo">Desbloquear</button></div>
+      <div class="fin-msg" id="finMsg"></div>
+    </div>`;
+  }
+  FIN.items = finBuildItems(FIN.index, STATE.records);
+  const k = finKpis(FIN.items);
+  const dt = FIN.geradoEm ? new Date(FIN.geradoEm).toLocaleDateString('pt-BR') : null;
+  const cards = [['Valor total',k.total,'','money'],['Total Fixo',k.by.fixo,'fixo','fixo'],['Total Circular',k.by.circ,'circ','circ'],['Total Extras',k.by.extra,'extra','extra'],['Total Transfer',k.by.transf,'transf','transf']];
+  const kp = c => `<div class="kpi click" data-goto="${c[2]}"><div class="k-ic">${c[3]==='money'?FIN_ICON_MONEY:NAV_ICON[c[3]]}</div><div><div class="k-label">${c[0]}</div><div class="k-val">${finBRL(c[1])}</div></div></div>`;
+  let alerts='';
+  if(k.pend||k.semPreco){
+    alerts = `<div class="kpis fin-kpis" style="--cols:5;margin-top:0">`
+      + (k.pend ? `<div class="kpi muted click" data-goto="__pend"><div class="k-ic">${KPI_ICON.clock}</div><div><div class="k-label">Pendências (sem km, faixa ou tempo)</div><div class="k-val">${fmt0(k.pend)}</div></div></div>` : '')
+      + (k.semPreco ? `<div class="kpi alert click" data-goto="__semPreco"><div class="k-ic">${KPI_ICON.calc}</div><div><div class="k-label">Sem preço na tabela</div><div class="k-val">${fmt0(k.semPreco)}</div></div></div>` : '')
+      + `</div>`;
+  }
+  return head + `
+  <div class="kpis fin-kpis" id="finKpis" style="--cols:5">${cards.map(kp).join('')}</div>${alerts}
+  ${(k.pend||k.semPreco) ? `<div class="pend-note">Itens em pendência ou sem preço <b>não entram nos totais</b>. Clique nos cards para ver quais são.${dt?` · Tabela de preços de ${dt}.`:''}</div>` : (dt?`<div class="pend-note">Tabela de preços de ${dt}.</div>`:'')}
+
+  <div class="grid-filters" id="finGrid">
+    <div class="gf"><label>Dia <span class="gf-hint">(clique p/ marcar vários)</span></label><div class="day-chips" id="finDays"></div></div>
+    <div class="gf-row">
+      <div class="gf"><label>Serviço</label><select id="finAba"><option value="__all">Todos</option><option value="fixo">Fixo</option><option value="circ">Circular</option><option value="extra">Extras</option><option value="transf">Transfer</option></select></div>
+      <div class="gf"><label>Roteiro / Linha</label><select id="finRoteiro"><option value="__all">Todos</option></select></div>
+      <div class="gf"><label>Tipo de veículo</label><select id="finTipo"><option value="__all">Todos</option></select></div>
+      <div class="gf"><label>Status</label><select id="finStatus"><option value="__all">Todos</option><option value="ok">OK</option><option value="sem_preco">Sem preço</option><option value="pendente">Pendência</option></select></div>
+      <div class="gf gf-search"><label>Busca livre</label><input type="text" id="finSearch" placeholder="roteiro, tipo de veículo…"></div>
+    </div>
+    <div style="margin-top:10px"><button class="clearday" id="finClear" style="display:inline-block">Limpar filtros ✕</button></div>
+  </div>
+  <div class="grid-summary" id="finSummary"></div>
+  <div class="card" style="padding:0;overflow:hidden"><div class="fin-scroll"><table class="data fin" id="finTable"></table></div></div>
+  <div id="finMore"></div>`;
+}
+
+function finBase(ignore){
+  const f=FIN.f;
+  return FIN.items.filter(t=>{
+    if(ignore!=='day' && f.day.size && !f.day.has(t.day)) return false;
+    if(ignore!=='aba' && f.aba!=='__all' && t.aba!==f.aba) return false;
+    if(ignore!=='status' && f.status!=='__all' && t.status!==f.status) return false;
+    return true;
+  });
+}
+function finBuildSelects(){
+  const scope = finBase();
+  const set=(id,vals,cur)=>{ const s=document.getElementById(id); const keep=vals.includes(cur)?cur:'__all';
+    s.innerHTML='<option value="__all">Todos</option>'+vals.map(v=>`<option value="${finEsc(v)}" ${v===keep?'selected':''}>${finEsc(v)}</option>`).join(''); return keep; };
+  FIN.f.roteiro = set('finRoteiro',[...new Set(scope.map(t=>t.roteiro).filter(x=>x&&x!=='—'))].sort(),FIN.f.roteiro);
+  FIN.f.tipo    = set('finTipo',[...new Set(scope.map(t=>t.tipoVeic).filter(Boolean))].sort(),FIN.f.tipo);
+}
+const FIN_STAT = {ok:'<span class="stat-pill stat-ok">OK</span>'};
+function finStatusPill(t){
+  if(t.status==='ok') return FIN_STAT.ok;
+  const tt = t.note?` title="${finEsc(t.note)}"`:'';
+  return t.status==='sem_preco' ? `<span class="stat-pill stat-nopreco"${tt}>Sem preço</span>` : `<span class="stat-pill stat-pend"${tt}>Pendência</span>`;
+}
+function finDraw(){
+  const f=FIN.f;
+  let rows = finBase().filter(t=>{
+    if(f.roteiro!=='__all' && t.roteiro!==f.roteiro) return false;
+    if(f.tipo!=='__all' && t.tipoVeic!==f.tipo) return false;
+    if(f.q && !norm([t.roteiro,t.tipoVeic].join(' ')).includes(norm(f.q))) return false;
+    return true;
+  });
+  const {key,dir}=f.sort;
+  rows.sort((a,b)=>{
+    let x=a[key], y=b[key];
+    if(x==null) x = (key==='valor'||key==='precoUnit')?-1:''; if(y==null) y = (key==='valor'||key==='precoUnit')?-1:'';
+    const c = typeof x==='string' ? x.localeCompare(y) : x-y;
+    return (c || a.roteiro.localeCompare(b.roteiro)) * dir;
+  });
+  const soma = rows.reduce((a,r)=>a+(r.valor||0),0);
+  document.getElementById('finSummary').innerHTML =
+    `<span class="gs"><b>${fmt0(rows.length)}</b> itens</span><span class="gs"><b>${fmt0(new Set(rows.map(r=>r.day)).size)}</b> dia(s)</span><span class="gs"><b>${finBRL(soma)}</b> valor somado</span>`;
+  const shown = f.limit ? rows.slice(0,f.limit) : rows;
+  const th=(k,l,num)=>`<th data-k="${k}" class="${num?'num':''}">${l}${f.sort.key===k?(f.sort.dir<0?' ▾':' ▴'):''}</th>`;
+  document.getElementById('finTable').innerHTML =
+    `<thead><tr>${th('aba','Serviço')}${th('day','Dia')}${th('roteiro','Roteiro / Linha')}${th('tipoVeic','Tipo veíc.')}${th('regime','Regime')}${th('faixa','Faixa km')}${th('tempo','Tempo')}${th('viagens','Viagens',1)}${th('precoUnit','Preço/viagem',1)}${th('valor','Valor',1)}<th>Status</th></tr></thead>
+    <tbody>${shown.map(r=>`<tr class="${r.status==='pendente'?'rpend':''}">
+      <td><span class="svc-pill svc-${r.aba}">${SVC_LABEL[r.aba]}</span></td><td>${String(r.day).padStart(2,'0')}</td><td>${finEsc(r.roteiro)}</td>
+      <td>${finEsc(r.tipoVeic)||'—'}</td><td>${r.regime}</td><td>${r.faixa||'—'}</td><td>${r.tempo||'—'}</td>
+      <td class="num">${fmt(r.viagens)}</td><td class="num">${finBRL(r.precoUnit)}</td><td class="num">${finBRL(r.valor)}</td><td>${finStatusPill(r)}</td></tr>`).join('')}</tbody>
+    <tfoot><tr><td colspan="9">Total dos itens filtrados (${fmt0(rows.length)} itens)</td><td class="num">${finBRL(soma)}</td><td></td></tr></tfoot>`;
+  document.querySelectorAll('#finTable th[data-k]').forEach(h=>h.onclick=()=>{
+    const k=h.dataset.k; if(f.sort.key===k) f.sort.dir*=-1; else f.sort={key:k,dir:1}; finDraw(); });
+  const more=document.getElementById('finMore');
+  if(rows.length>shown.length){ more.className='rot-more'; more.innerHTML=`<button>Mostrando ${shown.length} de ${fmt0(rows.length)} — ver todas</button>`; more.querySelector('button').onclick=()=>{ f.limit=0; finDraw(); }; }
+  else { more.className=''; more.innerHTML=''; }
+}
+function finApplyPreset(preset){
+  finResetFilters(preset);
+  const f=FIN.f;
+  document.querySelectorAll('#finDays .day-chip').forEach(b=>b.classList.remove('on'));
+  document.getElementById('finAba').value=f.aba; document.getElementById('finStatus').value=f.status; document.getElementById('finSearch').value='';
+  finBuildSelects(); finDraw();
+}
+function afterFin(){
+  const go=document.getElementById('finGo');
+  if(go){
+    const pass=document.getElementById('finPass'), msg=document.getElementById('finMsg');
+    const tryUnlock=async()=>{
+      if(!pass.value) return;
+      if(!(window.crypto&&crypto.subtle)){ msg.className='fin-msg err'; msg.textContent='Este navegador não libera a criptografia nesta forma de acesso. Abra o painel pelo endereço https publicado.'; return; }
+      go.disabled=true; msg.className='fin-msg'; msg.textContent='Verificando…';
+      const cipher = await finLoadCipher();
+      if(!cipher){ go.disabled=false; msg.className='fin-msg err'; msg.textContent='A tabela de preços não foi encontrada (arquivo bloco-financeiro.txt).'; return; }
+      try{
+        const d = await finDecrypt(cipher, pass.value);
+        FIN.prices=d.linhas; FIN.geradoEm=d.geradoEm||null; FIN.index=finBuildIndex(d.linhas);
+        finResetFilters();
+        renderTab('fin');
+      }catch(e){ go.disabled=false; msg.className='fin-msg err'; msg.textContent='Senha incorreta.'; pass.select(); }
+    };
+    go.onclick=tryUnlock; pass.addEventListener('keydown',e=>{ if(e.key==='Enter') tryUnlock(); }); pass.focus();
+    finLoadCipher().then(c=>{ if(!c){ msg.className='fin-msg err'; msg.textContent='A tabela de preços ainda não foi publicada neste painel (arquivo bloco-financeiro.txt).'; go.disabled=true; } });
+    return;
+  }
+  if(!FIN.prices) return;
+  if(!FIN.f) finResetFilters();
+  const f=FIN.f;
+  document.getElementById('finLockBtn').onclick=()=>{ FIN.prices=null; FIN.index=null; FIN.items=[]; FIN.f=null; renderTab('fin'); };
+  const days=[...new Set(FIN.items.map(t=>t.day).filter(d=>d!=null))].sort((a,b)=>a-b);
+  const dEl=document.getElementById('finDays');
+  dEl.innerHTML=days.map(d=>`<button class="day-chip ${f.day.has(d)?'on':''}" data-d="${d}">${String(d).padStart(2,'0')}</button>`).join('');
+  dEl.querySelectorAll('.day-chip').forEach(b=>b.onclick=()=>{ const d=+b.dataset.d; if(f.day.has(d)) f.day.delete(d); else f.day.add(d); b.classList.toggle('on'); finBuildSelects(); finDraw(); });
+  const aba=document.getElementById('finAba'), st=document.getElementById('finStatus'), q=document.getElementById('finSearch');
+  aba.value=f.aba; st.value=f.status; q.value=f.q;
+  aba.onchange=()=>{ f.aba=aba.value; finBuildSelects(); finDraw(); };
+  st.onchange=()=>{ f.status=st.value; finBuildSelects(); finDraw(); };
+  q.oninput=()=>{ f.q=q.value; finDraw(); };
+  finBuildSelects();
+  document.getElementById('finRoteiro').onchange=e=>{ f.roteiro=e.target.value; finDraw(); };
+  document.getElementById('finTipo').onchange=e=>{ f.tipo=e.target.value; finDraw(); };
+  document.getElementById('finClear').onclick=()=>finApplyPreset();
+  document.querySelectorAll('#finKpis .kpi.click, .kpis .kpi.click').forEach(c=>c.onclick=()=>{
+    finApplyPreset(c.dataset.goto||undefined);
+    document.getElementById('finGrid').scrollIntoView({behavior:'smooth',block:'start'});
+  });
+  finDraw();
+}
+
 </script>
 </body>
 </html>
